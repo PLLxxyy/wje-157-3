@@ -43,6 +43,8 @@ export const api = {
   },
   processComplaint: (id: number, data: { status: string; reply: string }) =>
     request<unknown>(`/complaints/${id}/process`, { method: 'PUT', body: JSON.stringify(data) }),
+  appendMessage: (id: number, content: string) =>
+    request<unknown>(`/complaints/${id}/messages`, { method: 'POST', body: JSON.stringify({ content }) }),
   rateComplaint: (id: number, rating: number) =>
     request<unknown>(`/complaints/${id}/rate`, { method: 'PUT', body: JSON.stringify({ rating }) }),
 

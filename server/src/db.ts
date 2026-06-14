@@ -34,7 +34,31 @@ db.exec(`
     updated_at TEXT DEFAULT (datetime('now','localtime')),
     FOREIGN KEY (user_id) REFERENCES users(id)
   );
+
+  CREATE TABLE IF NOT EXISTS complaint_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    complaint_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('passenger','staff')),
+    content TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now','localtime')),
+    FOREIGN KEY (complaint_id) REFERENCES complaints(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_messages_complaint_id ON complaint_messages(complaint_id);
 `);
+
+// 迁移：将已有 complaints 的 reply 字段转存为 complaint_messages（仅当消息表为空时）
+const msgCount = (db.prepare('SELECT COUNT(*) as cnt FROM complaint_messages').get() as { cnt: number }).cnt;
+if (msgCount === 0) {
+  const migrateStmt = db.prepare(`
+    INSERT INTO complaint_messages (complaint_id, user_id, role, content, created_at)
+    SELECT c.id, (SELECT id FROM users WHERE role = 'staff' LIMIT 1), 'staff', c.reply, c.updated_at
+    FROM complaints c WHERE c.reply IS NOT NULL AND c.reply != ''
+  `);
+  migrateStmt.run();
+}
 
 // Seed：如果 users 表为空则插入测试数据
 const userCount = (db.prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number }).cnt;

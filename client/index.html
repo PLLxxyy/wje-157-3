@@ -134,8 +134,23 @@
       /* 弹窗 */
       .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); display: flex; justify-content: center; align-items: center; z-index: 1000; }
       .modal { background: #fff; border-radius: 8px; padding: 24px; width: 480px; max-width: 90vw; max-height: 80vh; overflow-y: auto; }
+      .modal-large { width: 640px; max-width: 92vw; }
       .modal h3 { margin-bottom: 16px; }
       .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+      /* 消息跟帖 */
+      .message-thread { margin: 16px 0; padding: 4px 0; }
+      .message-item { margin-bottom: 16px; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid #eee; }
+      .message-passenger { border-left: 4px solid #52c41a; background: #fcfff5; }
+      .message-staff { border-left: 4px solid #1890ff; background: #f0faff; }
+      .message-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+      .message-avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; font-size: 14px; font-weight: 600; color: #fff; }
+      .avatar-passenger { background: #52c41a; }
+      .avatar-staff { background: #1890ff; }
+      .message-author { font-size: 14px; font-weight: 600; color: #333; }
+      .message-time { font-size: 12px; color: #999; margin-left: auto; }
+      .message-body { font-size: 14px; line-height: 1.8; color: #333; padding-left: 42px; }
+      .reply-box .btn { min-width: 100px; }
 
       /* 响应式 */
       @media (max-width: 768px) {

@@ -10,6 +10,7 @@ export interface User {
 
 export type ComplaintType = '司机态度' | '到站不准时' | '车厢卫生' | '站点设施损坏' | '其他建议';
 export type ComplaintStatus = '待受理' | '处理中' | '已回复';
+export type MessageRole = 'passenger' | 'staff';
 
 export interface Complaint {
   id: number;
@@ -27,8 +28,19 @@ export interface Complaint {
   updated_at: string;
 }
 
+export interface ComplaintMessage {
+  id: number;
+  complaint_id: number;
+  user_id: number;
+  role: MessageRole;
+  username?: string;
+  content: string;
+  created_at: string;
+}
+
 export interface ComplaintWithUsername extends Complaint {
   username: string;
+  messages?: ComplaintMessage[];
 }
 
 export interface JwtPayload {

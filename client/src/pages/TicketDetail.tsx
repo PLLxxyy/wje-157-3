@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Complaint, ComplaintStatus, User } from '../types';
+import { Complaint, ComplaintMessage, ComplaintStatus, User } from '../types';
 
 interface Props {
   user: User;
@@ -16,14 +16,17 @@ export default function TicketDetail({ user }: Props) {
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [ratingLoading, setRatingLoading] = useState(false);
+  const [newMessage, setNewMessage] = useState('');
+  const [messageLoading, setMessageLoading] = useState(false);
 
-  useEffect(() => {
+  const loadTicket = async () => {
     if (!id) return;
-    api.getComplaintDetail(Number(id)).then(data => {
-      setTicket(data as Complaint);
-      setLoading(false);
-    });
-  }, [id]);
+    const data = await api.getComplaintDetail(Number(id));
+    setTicket(data as Complaint);
+    setLoading(false);
+  };
+
+  useEffect(() => { loadTicket(); }, [id]);
 
   const handleRate = async () => {
     if (!ticket || rating === 0) return;
@@ -39,17 +42,35 @@ export default function TicketDetail({ user }: Props) {
     }
   };
 
+  const handleAppendMessage = async () => {
+    if (!ticket || !newMessage.trim()) return;
+    setMessageLoading(true);
+    try {
+      const updated = await api.appendMessage(ticket.id, newMessage.trim());
+      setTicket(updated as Complaint);
+      setNewMessage('');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : '留言失败');
+    } finally {
+      setMessageLoading(false);
+    }
+  };
+
   if (loading) return <div className="container"><p style={{ color: '#999' }}>加载中...</p></div>;
   if (!ticket) return <div className="container"><p>工单不存在</p></div>;
 
   const currentStep = statusSteps.indexOf(ticket.status);
+  const messages = ticket.messages || [];
+
+  const canReply = user.role === 'passenger'
+    ? ticket.user_id === user.id
+    : user.role === 'staff' || user.role === 'admin';
 
   return (
     <div className="container">
       <div className="card">
         <h2>工单详情 - {ticket.ticket_no}</h2>
 
-        {/* 进度条 */}
         <div className="progress-bar">
           {statusSteps.map((step, i) => (
             <div key={step} style={{ display: 'contents' }}>
@@ -66,7 +87,6 @@ export default function TicketDetail({ user }: Props) {
           ))}
         </div>
 
-        {/* 详情信息 */}
         <div style={{ marginBottom: 20 }}>
           <div className="detail-row">
             <span className="detail-label">投诉类型</span>
@@ -98,20 +118,81 @@ export default function TicketDetail({ user }: Props) {
           </div>
         </div>
 
-        <h3>问题描述</h3>
-        <p style={{ background: '#f9f9f9', padding: 16, borderRadius: 6, marginBottom: 20, fontSize: 14, lineHeight: 1.8 }}>
-          {ticket.description}
-        </p>
+        <h3>对话记录</h3>
 
-        {/* 回复区域 */}
-        {ticket.reply && (
-          <div className="reply-section">
-            <h4>客服回复</h4>
-            <p>{ticket.reply}</p>
+        <div className="message-thread">
+          <div className="message-item message-passenger">
+            <div className="message-header">
+              <span className="message-avatar avatar-passenger">乘</span>
+              <span className="message-author">{ticket.username || '乘客'}</span>
+              <span className="message-time">{ticket.created_at}</span>
+            </div>
+            <div className="message-body">
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{ticket.description}</p>
+            </div>
+          </div>
+
+          {messages.length === 0 && ticket.reply && (
+            <div className="message-item message-staff">
+              <div className="message-header">
+                <span className="message-avatar avatar-staff">客</span>
+                <span className="message-author">客服</span>
+              </div>
+              <div className="message-body">
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{ticket.reply}</p>
+              </div>
+            </div>
+          )}
+
+          {messages.map((msg: ComplaintMessage) => (
+            <div key={msg.id} className={`message-item ${msg.role === 'passenger' ? 'message-passenger' : 'message-staff'}`}>
+              <div className="message-header">
+                <span className={`message-avatar ${msg.role === 'passenger' ? 'avatar-passenger' : 'avatar-staff'}`}>
+                  {msg.role === 'passenger' ? '乘' : '客'}
+                </span>
+                <span className="message-author">
+                  {msg.role === 'passenger' ? (msg.username || '乘客') : (msg.username ? `${msg.username}(客服)` : '客服')}
+                </span>
+                <span className="message-time">{msg.created_at}</span>
+              </div>
+              <div className="message-body">
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{msg.content}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {canReply && (
+          <div className="reply-box" style={{ marginTop: 20, padding: 16, background: '#f6f8fa', borderRadius: 8, border: '1px solid #eaecef' }}>
+            <h4 style={{ marginBottom: 12 }}>
+              {user.role === 'passenger' ? '我要追问 / 补充' : '追加回复'}
+            </h4>
+            <textarea
+              value={newMessage}
+              onChange={e => setNewMessage(e.target.value)}
+              placeholder={user.role === 'passenger'
+                ? '对处理结果不满意？还有话要说？请在这里继续留言...'
+                : '请输入回复内容...'}
+              rows={4}
+              style={{ width: '100%', padding: 10, borderRadius: 6, border: '1px solid #d9d9d9', fontSize: 14, resize: 'vertical', fontFamily: 'inherit' }}
+            />
+            <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                className="btn btn-primary"
+                onClick={handleAppendMessage}
+                disabled={!newMessage.trim() || messageLoading}
+              >
+                {messageLoading ? '发送中...' : user.role === 'passenger' ? '提交追问' : '发送回复'}
+              </button>
+            </div>
+            {user.role === 'passenger' && (
+              <p style={{ marginTop: 8, fontSize: 12, color: '#999', margin: '8px 0 0 0' }}>
+                提交后工单将重新进入「处理中」状态，客服会尽快跟进
+              </p>
+            )}
           </div>
         )}
 
-        {/* 满意度评分（仅乘客，已回复且未评分） */}
         {user.role === 'passenger' && ticket.status === '已回复' && !ticket.rating && (
           <div style={{ marginTop: 24, padding: 16, background: '#fffbe6', borderRadius: 8, border: '1px solid #ffe58f' }}>
             <h3 style={{ marginBottom: 12 }}>请对本次处理结果评分</h3>
